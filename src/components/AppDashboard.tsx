@@ -9,7 +9,10 @@ import { api } from "../../convex/_generated/api";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import ArrowForwardRoundedIcon from "@mui/icons-material/ArrowForwardRounded";
 import HandshakeOutlinedIcon from "@mui/icons-material/HandshakeOutlined";
+import Inventory2OutlinedIcon from "@mui/icons-material/Inventory2Outlined";
+import LoopRoundedIcon from "@mui/icons-material/LoopRounded";
 import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
+import VerifiedUserOutlinedIcon from "@mui/icons-material/VerifiedUserOutlined";
 import {
   Alert,
   Box,
@@ -121,6 +124,12 @@ export function AppDashboard() {
     ),
     [allTools, category, search],
   );
+  const activeAdminLoanCount = (adminLoans ?? []).filter(
+    (loan) => loan.status === "pending" || loan.status === "approved",
+  ).length;
+  const trustedLenderCount = (adminLenders ?? []).filter(
+    (lender) => lender.trustedLender,
+  ).length;
 
   const perform = async (action: () => Promise<unknown>, success: string) => {
     setError("");
@@ -300,35 +309,119 @@ export function AppDashboard() {
           {activeTab === "Incoming" && <LoanList loans={incomingRequests} empty="No incoming requests right now. Thanks for being ready to share." onChange={changeLoan} busyLoanId={busyLoanId} />}
           {activeTab === "Admin" && profile?.role === "admin" && (
             <Box className="admin-panel">
-              <Typography component="h2" className="panel-title">Neighborhood overview</Typography>
-              <Typography className="panel-subtitle">{adminLoans?.length ?? 0} loans · manage trusted lenders</Typography>
-              <Box className="admin-lenders">
-                {adminLenders?.map((lender) => (
-                  <Box className="admin-lender-row" key={lender.clerkId}>
-                    <Typography>{lender.displayName}</Typography>
-                    <FormControlLabel
-                      control={
-                        <Checkbox
-                          checked={lender.trustedLender}
-                          onChange={(event) => void perform(
-                            () => setTrusted({ clerkId: lender.clerkId, trusted: event.target.checked }),
-                            `${lender.displayName} trust status updated.`,
-                          )}
-                        />
-                      }
-                      label="Trusted lender"
-                    />
-                  </Box>
-                ))}
-              </Box>
-              <Typography component="h3" className="panel-title">All loans</Typography>
-              {adminLoans?.map((loan) => (
-                <Box className="admin-loan-row" key={loan.id}>
-                  <span>{loan.toolName} · {loan.borrowerName} → {loan.lenderName}</span>
-                  <Chip label={loan.status} size="small" />
-                  <span>{dateLabel(loan.dueAt)}</span>
+              <Box className="admin-heading">
+                <Box>
+                  <div className="eyebrow"><span className="eyebrow__dot" /> COMMUNITY ADMINISTRATION</div>
+                  <Typography component="h2" className="panel-title">Neighborhood overview</Typography>
+                  <Typography className="panel-subtitle">A clear view of lending activity and community members.</Typography>
                 </Box>
-              ))}
+                <Chip className="admin-role-chip" label="Administrator" />
+              </Box>
+
+              <Box className="admin-metrics">
+                <Box className="admin-metric-card">
+                  <Box className="admin-metric-icon admin-metric-icon--green"><Inventory2OutlinedIcon /></Box>
+                  <Box>
+                    <Typography className="admin-metric-label">Total loans</Typography>
+                    <Typography className="admin-metric-value">{adminLoans ? adminLoans.length : "—"}</Typography>
+                    <Typography className="admin-metric-caption">All-time requests</Typography>
+                  </Box>
+                </Box>
+                <Box className="admin-metric-card">
+                  <Box className="admin-metric-icon admin-metric-icon--orange"><LoopRoundedIcon /></Box>
+                  <Box>
+                    <Typography className="admin-metric-label">In progress</Typography>
+                    <Typography className="admin-metric-value">{adminLoans ? activeAdminLoanCount : "—"}</Typography>
+                    <Typography className="admin-metric-caption">Pending or approved</Typography>
+                  </Box>
+                </Box>
+                <Box className="admin-metric-card">
+                  <Box className="admin-metric-icon admin-metric-icon--sage"><VerifiedUserOutlinedIcon /></Box>
+                  <Box>
+                    <Typography className="admin-metric-label">Trusted lenders</Typography>
+                    <Typography className="admin-metric-value">{adminLenders ? trustedLenderCount : "—"}</Typography>
+                    <Typography className="admin-metric-caption">Community members</Typography>
+                  </Box>
+                </Box>
+              </Box>
+
+              <Box className="admin-sections">
+                <Box className="admin-section">
+                  <Box className="admin-section-heading">
+                    <Box>
+                      <Typography component="h3" className="admin-section-title">Community members</Typography>
+                      <Typography className="admin-section-caption">Manage trusted-lender status</Typography>
+                    </Box>
+                    <Chip size="small" label={adminLenders?.length ?? "…"} className="admin-count-chip" />
+                  </Box>
+                  <Box className="admin-lenders">
+                    {adminLenders?.length ? adminLenders.map((lender) => (
+                      <Box className="admin-lender-row" key={lender.clerkId}>
+                        <Box className="admin-lender-info">
+                          <Box className="admin-lender-avatar" aria-hidden="true">
+                            {lender.displayName.slice(0, 1).toUpperCase()}
+                          </Box>
+                          <Box>
+                            <Typography className="admin-lender-name">{lender.displayName}</Typography>
+                            <Typography className="admin-lender-caption">Community member</Typography>
+                          </Box>
+                        </Box>
+                        <FormControlLabel
+                          className="admin-trusted-control"
+                          control={
+                            <Checkbox
+                              checked={lender.trustedLender}
+                              onChange={(event) => void perform(
+                                () => setTrusted({ clerkId: lender.clerkId, trusted: event.target.checked }),
+                                `${lender.displayName} trust status updated.`,
+                              )}
+                            />
+                          }
+                          label="Trusted"
+                        />
+                      </Box>
+                    )) : (
+                      <Box className="admin-empty">Member profiles will appear here as people join.</Box>
+                    )}
+                  </Box>
+                </Box>
+
+                <Box className="admin-section admin-loans-section">
+                  <Box className="admin-section-heading">
+                    <Box>
+                      <Typography component="h3" className="admin-section-title">All loans</Typography>
+                      <Typography className="admin-section-caption">Recent activity across the neighborhood</Typography>
+                    </Box>
+                    <Chip size="small" label={adminLoans?.length ?? "…"} className="admin-count-chip" />
+                  </Box>
+                  <Box className="admin-loan-list">
+                    {adminLoans?.length ? adminLoans.map((loan) => (
+                      <Box className="admin-loan-row" key={loan.id}>
+                        <Box className="admin-loan-item">
+                          <Box className="admin-loan-icon"><HandshakeOutlinedIcon /></Box>
+                          <Box className="admin-loan-description">
+                            <Typography className="admin-loan-tool">{loan.toolName}</Typography>
+                            <Typography className="admin-loan-people">
+                              {loan.borrowerName}<span aria-hidden="true">→</span>{loan.lenderName}
+                            </Typography>
+                          </Box>
+                        </Box>
+                        <Chip
+                          label={loan.status}
+                          size="small"
+                          className={`status-chip status-chip--${loan.status}`}
+                        />
+                        <Box className="admin-loan-due">
+                          <Typography className="admin-loan-due-label">Due date</Typography>
+                          <Typography className="admin-loan-due-value">{dateLabel(loan.dueAt)}</Typography>
+                        </Box>
+                      </Box>
+                    )) : (
+                      <Box className="admin-empty">Loan requests will appear here when neighbors start borrowing.</Box>
+                    )}
+                  </Box>
+                </Box>
+              </Box>
             </Box>
           )}
         </Box>
