@@ -1,0 +1,121 @@
+{
+  "name": "LendLoop - Daily overdue reminders",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [{ "field": "days", "triggerAtHour": 9 }]
+        }
+      },
+      "id": "2e4a834e-6209-49a6-adca-dc5b10b24474",
+      "name": "Daily at 09:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [220, 320]
+    },
+    {
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\nconst secret = $env.N8N_WEBHOOK_SECRET;\nif (!secret) throw new Error('N8N_WEBHOOK_SECRET is not configured.');\nconst timestamp = Date.now().toString();\nconst signature = crypto.createHmac('sha256', secret).update(`${timestamp}.`).digest('hex');\nreturn [{ json: { timestamp, signature } }];"
+      },
+      "id": "2351f9cb-6340-4670-9328-7b6dc111fd72",
+      "name": "Sign overdue fetch",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [440, 320]
+    },
+    {
+      "parameters": {
+        "url": "={{ $env.CONVEX_HTTP_ACTIONS_URL }}/api/n8n/overdue",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "x-lendloop-timestamp", "value": "={{ $json.timestamp }}" },
+            { "name": "x-lendloop-signature", "value": "={{ $json.signature }}" }
+          ]
+        },
+        "options": { "timeout": 10000 }
+      },
+      "id": "56dcbe61-d053-4209-a33e-88ad7ebca256",
+      "name": "Fetch overdue loans",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [660, 320],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1500
+    },
+    {
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\nconst secret = $env.N8N_WEBHOOK_SECRET;\nif (!secret) throw new Error('N8N_WEBHOOK_SECRET is not configured.');\nreturn $input.all().map(({ json }) => {\n  const reminder = {\n    loanId: String(json.loanId),\n    idempotencyKey: String(json.idempotencyKey),\n    toolName: String(json.toolName),\n    borrowerName: String(json.borrowerName ?? 'Neighbor'),\n    dueAt: Number(json.dueAt)\n  };\n  const notification = { ...reminder, delivery: 'mock-run-log' };\n  const body = JSON.stringify({ loanId: reminder.loanId, idempotencyKey: reminder.idempotencyKey });\n  const timestamp = Date.now().toString();\n  const signature = crypto.createHmac('sha256', secret).update(`${timestamp}.${body}`).digest('hex');\n  return { json: { ...reminder, notification, _body: body, _timestamp: timestamp, _signature: signature } };\n});"
+      },
+      "id": "f83d3f0b-13bd-45da-8a09-f901175de771",
+      "name": "Prepare reminders and signatures",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [880, 320]
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map(({ json }) => {\n  console.log(JSON.stringify(json.notification));\n  return { json };\n});"
+      },
+      "id": "5e8b0527-f624-46cb-8a55-6b325693535a",
+      "name": "Log mock reminder delivery",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1080, 320]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.CONVEX_HTTP_ACTIONS_URL }}/api/n8n/reminder",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "content-type", "value": "application/json" },
+            { "name": "x-lendloop-timestamp", "value": "={{ $json._timestamp }}" },
+            { "name": "x-lendloop-signature", "value": "={{ $json._signature }}" }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json._body }}",
+        "options": { "timeout": 10000 }
+      },
+      "id": "f8c70b78-92a4-4caf-a4ca-09de5dd775c4",
+      "name": "Write reminder status to Convex",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1300, 320],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1500
+    }
+  ],
+  "connections": {
+    "Daily at 09:00": {
+      "main": [[{ "node": "Sign overdue fetch", "type": "main", "index": 0 }]]
+    },
+    "Sign overdue fetch": {
+      "main": [[{ "node": "Fetch overdue loans", "type": "main", "index": 0 }]]
+    },
+    "Fetch overdue loans": {
+      "main": [[{ "node": "Prepare reminders and signatures", "type": "main", "index": 0 }]]
+    },
+    "Prepare reminders and signatures": {
+      "main": [[{ "node": "Log mock reminder delivery", "type": "main", "index": 0 }]]
+    },
+    "Log mock reminder delivery": {
+      "main": [[{ "node": "Write reminder status to Convex", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all"
+  },
+  "versionId": "0cf03040-66f5-4db4-b833-48c6fb26e321",
+  "meta": { "templateCredsSetupCompleted": true },
+  "tags": []
+}

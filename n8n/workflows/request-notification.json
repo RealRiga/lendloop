@@ -1,0 +1,45 @@
+{
+  "name": "LendLoop - Request notifications",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lendloop/request",
+        "responseMode": "lastNode",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "id": "bd1f2371-36c2-4c46-8c37-cc5a54cf1993",
+      "name": "Convex request webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 280],
+      "webhookId": "lendloop-request-notification"
+    },
+    {
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\nconst input = $input.first().json;\nconst headers = input.headers ?? {};\nconst rawBody = input.body;\nconst body = typeof rawBody === 'string' ? rawBody : JSON.stringify(rawBody ?? {});\nconst timestamp = headers['x-lendloop-timestamp'];\nconst signature = headers['x-lendloop-signature'];\nconst secret = $env.N8N_WEBHOOK_SECRET;\nconst timestampText = String(timestamp ?? '');\nconst validTimestamp = timestampText.length === 13 && [...timestampText].every((digit) => digit >= '0' && digit <= '9');\nif (!secret || !validTimestamp || Math.abs(Date.now() - Number(timestampText)) > 300000) {\n  throw new Error('Rejected request: missing, invalid, or expired signature headers.');\n}\nconst expected = crypto.createHmac('sha256', secret).update(`${timestampText}.${body}`).digest('hex');\nconst signatureText = String(signature ?? '');\nconst validHex = signatureText.length === 64 && [...signatureText].every((character) => '0123456789abcdef'.includes(character.toLowerCase()));\nif (!validHex) throw new Error('Rejected request: invalid signature encoding.');\nconst actualBytes = Buffer.from(signatureText, 'hex');\nconst expectedBytes = Buffer.from(expected, 'hex');\nif (!crypto.timingSafeEqual(actualBytes, expectedBytes)) {\n  throw new Error('Rejected request: HMAC signature mismatch.');\n}\nlet payload;\ntry { payload = JSON.parse(body); } catch { throw new Error('Rejected request: invalid JSON body.'); }\nconst allowedStatuses = ['pending', 'approved', 'declined', 'returned'];\nif (!payload.eventId || !payload.loanId || !allowedStatuses.includes(payload.status) || !payload.toolName || !['borrower', 'lender'].includes(payload.recipientRole)) {\n  throw new Error('Rejected request: required event fields are missing.');\n}\nreturn [{ json: {\n  eventId: String(payload.eventId),\n  loanId: String(payload.loanId),\n  event: String(payload.status),\n  recipientRole: String(payload.recipientRole),\n  recipientName: String(payload.recipientName ?? 'Neighbor'),\n  toolName: String(payload.toolName),\n  dueAt: Number(payload.dueAt),\n  delivery: 'mock-run-log'\n} }];"
+      },
+      "id": "8b63bdbe-5c01-4fe9-8d90-e03b8f25384d",
+      "name": "Verify signature and log notification",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [500, 280]
+    }
+  ],
+  "connections": {
+    "Convex request webhook": {
+      "main": [[{ "node": "Verify signature and log notification", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all"
+  },
+  "versionId": "cc6f7f0f-11f4-4c0f-a0de-676f99746237",
+  "meta": { "templateCredsSetupCompleted": true },
+  "tags": []
+}

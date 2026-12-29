@@ -1,0 +1,36 @@
+{
+  "name": "LendLoop - Automation errors",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "f16f28a2-8e58-47f3-8db6-a3379d858f05",
+      "name": "On workflow error",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [240, 260]
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map(({ json }) => ({ json: {\n  failedWorkflow: json.workflow?.name ?? 'Unknown workflow',\n  executionId: json.execution?.id ?? null,\n  failedNode: json.execution?.lastNodeExecuted ?? null,\n  error: String(json.execution?.error?.message ?? 'Unknown workflow error').slice(0, 300),\n  observedAt: new Date().toISOString()\n} }));"
+      },
+      "id": "a9b5b737-4c8f-46a1-9522-f1fe65a1e2d2",
+      "name": "Keep a minimal failure record",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [480, 260]
+    }
+  ],
+  "connections": {
+    "On workflow error": {
+      "main": [[{ "node": "Keep a minimal failure record", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all"
+  },
+  "versionId": "4b258b01-748e-41d8-a153-62205398ef8a",
+  "meta": { "templateCredsSetupCompleted": true },
+  "tags": []
+}
